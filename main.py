@@ -35,14 +35,14 @@ def handle_query(query: str) -> dict:
         response = chitchat_chain.invoke({"input": query})
     elif guided_route == PRODUCT_ROUTE_NAME:
         agent = ShoppingAgent(LLM, SHARED_MEMORY)
-        response = agent.invoke({"input": query})
+        response = agent.invoke(query)  # Pass query directly, not as a dict
     else:
         response = "Unknown query type"
     
     # Get content from response
     content = (
         response.content if hasattr(response, 'content')
-        else response['content'] if isinstance(response, dict) and 'content' in response
+        else response['output'] if isinstance(response, dict) and 'output' in response
         else str(response)
     )
     
@@ -67,8 +67,11 @@ def main():
             print("Ending conversation. Goodbye!")
             break
         
-        result = handle_query(user_input)
-        print(f"AI ({result['type']}): {result['response']}")
+        try:
+            result = handle_query(user_input)
+            print(f"AI ({result['type']}): {result['response']}")
+        except Exception as e:
+            print(f"An error occurred: {str(e)}")
 
 if __name__ == "__main__":
     main()
