@@ -3,18 +3,19 @@ import os
 from dotenv import load_dotenv
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
 
-# Load environment variables
-load_dotenv(r"E:\chatbot\ShoppingGPT\.env")
+load_dotenv()
 
-# API Keys
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
+if not GOOGLE_API_KEY:
+    raise ValueError("GOOGLE_API_KEY not found in environment variables")
 
-# Paths
-DATA_PRODUCT_PATH = r"E:\chatbot\ShoppingGPT\data\products.db"
-DATA_TEXT_PATH = r"E:\chatbot\ShoppingGPT\data\policy.txt"
-STORE_DIRECTORY = r"E:\chatbot\ShoppingGPT\data\datastore"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-# Embeddings
-load_dotenv(r"E:\chatbot\ShoppingGPT\.env")
-GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
-EMBEDDINGS = GoogleGenerativeAIEmbeddings(model="models/embedding-001")
+DATA_PRODUCT_PATH = os.path.join(BASE_DIR, "data", "products.db")
+DATA_TEXT_PATH = os.path.join(BASE_DIR, "data", "policy.txt")
+STORE_DIRECTORY = os.path.join(BASE_DIR, "data", "datastore")
+
+EMBEDDINGS = GoogleGenerativeAIEmbeddings(
+    model="models/embedding-001",
+    google_api_key=GOOGLE_API_KEY
+)

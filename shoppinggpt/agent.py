@@ -1,39 +1,56 @@
-from langchain.agents import AgentExecutor, create_tool_calling_agent
-from langchain.memory import ConversationBufferMemory
+# shoppinggpt/agent.py
+
+from typing import List, Dict, Any
+from langchain_core.messages import HumanMessage, ToolMessage
+from langchain_core.tools import BaseTool
+
 from shoppinggpt.tool.product_search import product_search_tool
 from shoppinggpt.tool.policy_search import policy_search_tool
-from langchain.prompts import ChatPromptTemplate
 
 
 class ShoppingAgent:
-    def __init__(self, llm, shared_memory: ConversationBufferMemory):
+    def __init__(self, llm):
         self.llm = llm
-        self.verbose = False
-        self.memory = shared_memory
-        self.tools = [product_search_tool, policy_search_tool]
-        self.prompt = ChatPromptTemplate.from_messages([
-            ("system", """You are an intelligent and helpful AI assistant for an online fashion store.
-            Your task is to answer customer questions about products and store policies.
-            Use the available tools to search for accurate information and provide appropriate answers.
-                      
-            Always use Vietnamese to communicate with customers."""),
-            ("human", "{input}"),
-            ("ai", "{agent_scratchpad}")
-        ])
+
+        # Register tools
+        self.tools: List[BaseTool] = [
+            product_search_tool,
+            policy_search_tool
+        ]
+
+        # Bind tools to LLM (CRITICAL)
+        self.llm_with_tools = self.llm.bind_tools(self.tools)
+
+        # Tool lookup
+        self.tool_map = {tool.name: tool for tool in self.tools}
 
     def invoke(self, query: str) -> str:
-        inputs = {
-            "input": query,
-        }
-        agent = create_tool_calling_agent(self.llm, self.tools, self.prompt)
+        # Step 1: Ask LLM
+        response = self.llm_with_tools.invoke([
+            HumanMessage(content=query)
+        ])
 
-        agent_executor = AgentExecutor(
-            agent=agent,
-            tools=self.tools,
-            verbose=self.verbose,
-            handle_parsing_errors=True,
-            memory=self.memory
-        )
-        ai_message = agent_executor.invoke(inputs)
-        agent_output = ai_message['output']
-        return agent_output
+        # Step 2: If no tool call → normal response
+        if not response.tool_calls:
+            return response.content
+
+        # Step 3: Execute tool(s)
+        messages = [response]
+
+        for call in response.tool_calls:
+            tool = self.tool_map.get(call["name"])
+            if not tool:
+                continue
+
+            tool_result = tool.invoke(call["args"])
+
+            messages.append(
+                ToolMessage(
+                    tool_call_id=call["id"],
+                    content=str(tool_result)
+                )
+            )
+
+        # Step 4: Final response from LLM
+        final_response = self.llm.invoke(messages)
+        return final_response.content

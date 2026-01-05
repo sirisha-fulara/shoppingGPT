@@ -1,7 +1,7 @@
 import sqlite3
 from typing import Union, List, Dict
 
-from langchain.prompts import PromptTemplate
+from langchain_core.prompts import PromptTemplate
 from langchain_core.runnables import RunnablePassthrough
 from langchain.tools import tool
 from langchain_google_genai import ChatGoogleGenerativeAI
